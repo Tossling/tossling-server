@@ -2,7 +2,7 @@
 
 This is what a Tossling app has to do to share a clipboard with the other apps: the macOS app
 ([tossling-desktop](https://github.com/tossling/tossling-desktop)), the Android app
-([tossling-mobile](https://github.com/tossling/tossling-mobile)) and anything written later. The
+([tossling-mobile-releases](https://github.com/Tossling/tossling-mobile-releases)) and anything written later. The
 [test vectors](vectors.json) pin down every byte that is derived or encrypted; a new client should pass all of them.
 
 Tossling Server is [ntfy](https://ntfy.sh) with a small API next to it, so most of the transport is plain ntfy:
