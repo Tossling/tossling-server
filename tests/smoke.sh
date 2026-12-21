@@ -95,6 +95,29 @@ if [ -n "${TOSSLING_CLI:-}" ]; then
     $TOSSLING_CLI project remove smoke-more > /dev/null
     check "publisher loses a removed channel" 403 "$(code -H "Authorization: Bearer $PUB" -d x "$URL/smoke-more")"
     check "publisher keeps its other channel" 200 "$(code -H "Authorization: Bearer $PUB" -d x "$URL/smoke-alerts")"
+    $TOSSLING_CLI project add smoke-other "Smoke Other" > /dev/null
+    $TOSSLING_CLI reader add smoke-screen smoke-alerts mac > "$TMP/reader.txt"
+    READ="Authorization: Bearer $(grep -o 'tk_[A-Za-z0-9]*' "$TMP/reader.txt" | head -1)"
+    check "a reader reads its channels" 1 "$(curl -s -H "$READ" "$URL/smoke-alerts,mac/json?poll=1&since=all" | grep -c '"topic":"smoke-alerts".*built')"
+    check "a reader cannot write its channel" 403 "$(code -H "$READ" -d x "$URL/smoke-alerts")"
+    check "a reader cannot write by JSON" 403 "$(code -H "$READ" -H 'Content-Type: application/json' -d '{"topic":"mac","message":"m"}' "$URL/")"
+    check "a reader cannot read another project" 403 "$(code -H "$READ" "$URL/smoke-other/json?poll=1")"
+    check "a reader cannot add another project to its own" 403 "$(code -H "$READ" "$URL/smoke-alerts,smoke-other/json?poll=1")"
+    check "a reader cannot read a room" 403 "$(code -H "$READ" "$URL/tossling-smoke/json?poll=1")"
+    check "a reader cannot list projects" 401 "$(code -H "$READ" "$URL/v1/tossling/projects")"
+    check "a reader cannot create a project" 401 "$(code -H "$READ" -d '{"topic":"evil","name":"x"}' "$URL/v1/tossling/projects")"
+    check "a reader cannot delete a project" 401 "$(code -H "$READ" -X DELETE "$URL/v1/tossling/projects/smoke-alerts")"
+    check "a reader cannot issue a device token" 401 "$(code -H "$READ" -X POST -d '{"id":"evil","name":"x"}' "$URL/v1/tossling/devices")"
+    more=$(curl -s -H "$READ" -X POST -d '{"label":"more"}' "$URL/v1/account/token" | sed -n 's/.*"token":"\(tk_[A-Za-z0-9]*\)".*/\1/p')
+    check "a token a reader makes is no stronger" 403 "$(code -H "Authorization: Bearer ${more:-none}" "$URL/smoke-other/json?poll=1")"
+    check "reader list" 1 "$($TOSSLING_CLI reader list | grep -c '^smoke-screen .*mac, smoke-alerts')"
+    check "reader list keeps the token to itself" 0 "$($TOSSLING_CLI reader list | grep -c 'tk_')"
+    check "a reader is not a publisher" 0 "$($TOSSLING_CLI project list | grep -c 'smoke-screen')"
+    check "a reader of a room is refused" 1 "$($TOSSLING_CLI reader add smoke-nope tossling-smoke >/dev/null 2>&1 && echo 0 || echo 1)"
+    check "a reader of everything is refused" 1 "$($TOSSLING_CLI reader add smoke-nope '*' >/dev/null 2>&1 && echo 0 || echo 1)"
+    $TOSSLING_CLI reader remove smoke-screen > /dev/null
+    check "a removed reader is cut off" "401 401" "$(code -H "$READ" "$URL/smoke-alerts/json?poll=1") $(code -H "Authorization: Bearer ${more:-none}" "$URL/smoke-alerts/json?poll=1")"
+    $TOSSLING_CLI project remove smoke-other > /dev/null
     $TOSSLING_CLI project remove smoke-alerts > /dev/null
     check "publisher without channels is removed" 401 "$(code -H "Authorization: Bearer $PUB" -d x "$URL/smoke-alerts")"
     check "removed project leaves the devices" 0 "$(curl -s -H "$AUTH" "$URL/v1/account" | grep -c '"topic":"smoke-alerts"')"

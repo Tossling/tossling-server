@@ -38,6 +38,7 @@ func parseOptions(args []string) options {
 		fmt.Fprintln(flags.Output(), "Usage: tossling-server [flags]            run the server")
 		fmt.Fprintln(flags.Output(), "       tossling-server setup-link [flags] print a new link to the setup page")
 		fmt.Fprintln(flags.Output(), "       tossling-server project add <channel> [name] | list | remove <channel> [flags]")
+		fmt.Fprintln(flags.Output(), "       tossling-server reader add <name> <channel>… | list | remove <name> [flags]")
 		fmt.Fprintln(flags.Output(), "       tossling-server admin-password [flags]  set the password of the web panel (asks, or reads stdin)")
 		flags.PrintDefaults()
 	}
@@ -76,6 +77,12 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "project" {
 		if err := runProject(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "reader" {
+		if err := runReader(os.Args[2:]); err != nil {
 			log.Fatal(err)
 		}
 		return
