@@ -78,6 +78,17 @@ channel, with a `curl` example. A service that feeds several channels keeps one 
 first project) write to one more channel. The devices can read every channel on the server but write only to their
 rooms, `mac` and `claude`.
 
+A gadget that only shows notifications, such as a desk display, gets a reader instead of a device token:
+
+```bash
+tossling-server reader add screen monitoring backend-alerts
+tossling-server reader list
+tossling-server reader remove screen
+```
+
+`add` prints a token that can only read the listed channels: it cannot publish, manage projects or see rooms and other
+channels. `list` shows what each reader can read and when it was last used, `remove` cuts its token off.
+
 ## Web panel
 
 <p align="center">
