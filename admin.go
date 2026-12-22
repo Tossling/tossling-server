@@ -211,7 +211,7 @@ func (a *adminPanel) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cross-site request refused", http.StatusForbidden)
 		return
 	}
-	ip := clientIP(r, a.opts)
+	ip := clientIP(r, a.opts.behindProxy)
 	if a.limiter.blocked(ip) {
 		data.Error = data.T["LoginLimited"]
 		render(w, http.StatusTooManyRequests, "admin_login.html", data)
@@ -387,7 +387,7 @@ func (a *adminPanel) securityAction(w http.ResponseWriter, r *http.Request) {
 		log.Print("panel: new setup link issued")
 		a.renderSecurity(w, r, http.StatusOK, "", "", setupURL(a.opts.baseURL, secret))
 	case "show-token":
-		ip := clientIP(r, a.opts)
+		ip := clientIP(r, a.opts.behindProxy)
 		if a.limiter.blocked(ip) {
 			a.renderSecurity(w, r, http.StatusTooManyRequests, "", texts["LoginLimited"], "")
 			return
@@ -408,7 +408,7 @@ func (a *adminPanel) securityAction(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		a.renderSecurityToken(w, r, http.StatusOK, "", "", "", settings.Token)
 	case "password":
-		ip := clientIP(r, a.opts)
+		ip := clientIP(r, a.opts.behindProxy)
 		if a.limiter.blocked(ip) {
 			a.renderSecurity(w, r, http.StatusTooManyRequests, "", texts["LoginLimited"], "")
 			return

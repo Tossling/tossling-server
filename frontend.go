@@ -105,7 +105,7 @@ func newFrontend(socket string, opts options, store *settingsStore, service *pro
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(backend)
 			pr.Out.Host = pr.In.Host
-			pr.Out.Header.Set(clientIPHeader, clientIP(pr.In, opts))
+			pr.Out.Header.Set(clientIPHeader, clientIP(pr.In, opts.behindProxy))
 		},
 		Transport:      transport,
 		FlushInterval:  -1,
@@ -247,15 +247,8 @@ func isLocal(host string) bool {
 	return err == nil && addr.IsLoopback()
 }
 
-// clientIP is the address of the client. Behind a proxy it is the last X-Forwarded-For entry, the one
-// the proxy itself added, but only when the request came from a trusted proxy: otherwise anyone who
-// reaches the port directly could pick any address and dodge the login limits.
-func clientIP(r *http.Request, opts options) string {
-	var remote netip.Addr
-	if addrPort, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
-		remote = addrPort.Addr().Unmap()
-	}
-	if opts.behindProxy && opts.trustsProxy(remote) {
+func clientIP(r *http.Request, behindProxy bool) string {
+	if behindProxy {
 		parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
 		if addr, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
 			if addr.String() == internalIP {
@@ -264,22 +257,8 @@ func clientIP(r *http.Request, opts options) string {
 			return addr.String()
 		}
 	}
-	if remote.IsValid() {
-		return remote.String()
+	if addrPort, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+		return addrPort.Addr().String()
 	}
 	return "0.0.0.0"
-}
-
-// trustsProxy says whether X-Forwarded-For from this address is believed. Without a list every
-// address is trusted, as before the list existed.
-func (o options) trustsProxy(addr netip.Addr) bool {
-	if len(o.trustedProxies) == 0 {
-		return true
-	}
-	for _, p := range o.trustedProxies {
-		if p.Contains(addr) {
-			return true
-		}
-	}
-	return false
 }
