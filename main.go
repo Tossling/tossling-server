@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,8 +23,10 @@ type options struct {
 	dataDir     string
 	baseURL     string
 	behindProxy bool
-	firebaseKey string
-	demo        bool
+	// trustedProxies limits whose X-Forwarded-For is believed; empty means any
+	trustedProxies []netip.Prefix
+	firebaseKey    string
+	demo           bool
 }
 
 func parseOptions(args []string) options {
@@ -32,6 +35,7 @@ func parseOptions(args []string) options {
 	dataDir := flags.String("data", env("TOSSLING_DATA", env("TOSSY_DATA", "data")), "directory for the database, attachments and settings (TOSSLING_DATA)")
 	baseURL := flags.String("base-url", env("TOSSLING_BASE_URL", env("TOSSY_BASE_URL", "")), "public address of the server, e.g. https://tossling.example.com (TOSSLING_BASE_URL)")
 	behindProxy := flags.Bool("behind-proxy", env("TOSSLING_BEHIND_PROXY", env("TOSSY_BEHIND_PROXY", "")) == "true", "take the client address from X-Forwarded-For set by a reverse proxy in front (TOSSLING_BEHIND_PROXY=true)")
+	trusted := flags.String("trusted-proxies", env("TOSSLING_TRUSTED_PROXIES", ""), "comma-separated addresses or networks of the reverse proxy; with -behind-proxy only their X-Forwarded-For is believed (TOSSLING_TRUSTED_PROXIES)")
 	firebaseKey := flags.String("firebase-key", env("TOSSLING_FIREBASE_KEY_FILE", env("TOSSY_FIREBASE_KEY_FILE", "")), "Firebase service account JSON, for instant delivery to the Tossling app (TOSSLING_FIREBASE_KEY_FILE)")
 	demo := flags.Bool("demo", env("TOSSLING_DEMO", "") == "true", "a public demo server: files up to 10 MB, rate limits for many guests sharing one token (TOSSLING_DEMO=true)")
 	flags.Usage = func() {
@@ -53,7 +57,36 @@ func parseOptions(args []string) options {
 	if err != nil {
 		log.Fatal(err)
 	}
-	return options{listen: *listen, dataDir: dir, baseURL: strings.TrimRight(*baseURL, "/"), behindProxy: *behindProxy, firebaseKey: *firebaseKey, demo: *demo}
+	proxies, err := parsePrefixes(*trusted)
+	if err != nil {
+		log.Fatal("-trusted-proxies: ", err)
+	}
+	return options{listen: *listen, dataDir: dir, baseURL: strings.TrimRight(*baseURL, "/"), behindProxy: *behindProxy, trustedProxies: proxies, firebaseKey: *firebaseKey, demo: *demo}
+}
+
+// parsePrefixes reads "192.168.1.3, 10.0.0.0/8": single addresses become /32 or /128.
+func parsePrefixes(list string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, item := range strings.Split(list, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if strings.Contains(item, "/") {
+			p, err := netip.ParsePrefix(item)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, p.Masked())
+			continue
+		}
+		a, err := netip.ParseAddr(item)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
+	}
+	return out, nil
 }
 
 func main() {

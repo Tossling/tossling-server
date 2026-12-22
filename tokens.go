@@ -270,7 +270,7 @@ func (a *adminPanel) issueToken(w http.ResponseWriter, r *http.Request) {
 	if req.Expires != nil {
 		expires = time.Unix(*req.Expires, 0)
 	}
-	origin, err := netip.ParseAddr(clientIP(r, a.opts.behindProxy))
+	origin, err := netip.ParseAddr(clientIP(r, a.opts))
 	if err != nil {
 		origin = netip.IPv4Unspecified()
 	}
