@@ -107,7 +107,7 @@ func (a *adminPanel) issueDevice(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
-	origin, err := netip.ParseAddr(clientIP(r, a.opts))
+	origin, err := netip.ParseAddr(clientIP(r, a.opts.behindProxy))
 	if err != nil {
 		origin = netip.IPv4Unspecified()
 	}
