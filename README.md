@@ -129,8 +129,9 @@ make build
 
 On the first start the server creates the device user (`tossy`, the name devices have always used), its access rules and a token, and prints a link
 to the setup page; `tossling-server setup-link` prints a new one. `-listen` sets the address (default `:8090`); `-behind-proxy` takes the client
-address from `X-Forwarded-For` when a reverse proxy stands in front. Every flag can also come from the
-environment: `TOSSLING_BASE_URL`, `TOSSLING_DATA`, `TOSSLING_LISTEN`, `TOSSLING_BEHIND_PROXY=true`, `TOSSLING_FIREBASE_KEY_FILE`, `TOSSLING_DEMO=true`,
+address from `X-Forwarded-For` when a reverse proxy stands in front; `-trusted-proxies` (addresses or networks, comma-separated)
+believes that header only from the proxy, so a client that reaches the port directly cannot pick its own address. Every flag can also come from the
+environment: `TOSSLING_BASE_URL`, `TOSSLING_DATA`, `TOSSLING_LISTEN`, `TOSSLING_BEHIND_PROXY=true`, `TOSSLING_TRUSTED_PROXIES`, `TOSSLING_FIREBASE_KEY_FILE`, `TOSSLING_DEMO=true`,
 `TOSSLING_RUN_AS` (Linux, when started as root).
 `-demo` is for a public demo server, see [demo/](demo/README.md).
 Only one server may use a data directory at a time.
